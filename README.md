@@ -61,7 +61,7 @@ Use Container Manager's Compose UI, or the full Docker path if `docker` is not i
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `MARS5_HOST` | `10.0.0.245` | Printer IP address |
+| `MARS5_HOST` | `192.168.1.100` | Printer IP address |
 | `MARS5_PORTAL_PORT` | `8098` | Dashboard port |
 | `MARS5_TIMEZONE` | `America/Chicago` | History timestamp timezone |
 | `MARS5_HELPER` | `mars5_sdcp.py` beside `app.py` | SDCP helper path |
