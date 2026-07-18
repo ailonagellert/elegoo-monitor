@@ -6,6 +6,7 @@ import json
 import os
 import re
 import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -20,13 +21,14 @@ HOST = os.getenv("MARS5_HOST", "10.0.0.245")
 PORT = int(os.getenv("MARS5_PORTAL_PORT", "8098"))
 TIMEZONE = ZoneInfo(os.getenv("MARS5_TIMEZONE", "America/Chicago"))
 HELPER = Path(os.getenv("MARS5_HELPER", Path(__file__).with_name("mars5_sdcp.py")))
+MODEL_NAME = ""
 
 spec = importlib.util.spec_from_file_location("mars5_sdcp", HELPER)
 sdcp = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sdcp)
 
 HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mars 5 Ultra</title><style>
+<title>Resin Printer</title><style>
 :root{color-scheme:dark;font:16px system-ui,sans-serif;background:#202322;color:#f2f4f3;--green:#8ccb3f;--surface:#2b2f2d;--surface-2:#353a37;--line:#464c48;--muted:#a7afa9;--danger:#ef6b68}*{box-sizing:border-box}body{max-width:1040px;margin:auto;padding:22px}h1{font-size:1.55rem;margin:0 0 4px}.muted{color:var(--muted)}
 header{display:flex;justify-content:space-between;align-items:end;gap:16px}.ok{color:var(--green)}.bad{color:var(--danger)}nav{display:flex;gap:4px;margin:22px 0;border-bottom:1px solid var(--line)}.tab,button{font:inherit;font-weight:650;color:inherit;background:transparent;border:1px solid transparent;border-radius:7px;padding:10px 15px}.tab{border-radius:7px 7px 0 0}.tab.active{color:#182014;background:var(--green);border-color:var(--green)}button:not(.tab){background:var(--surface-2);border-color:var(--line)}button.primary{color:#182014;background:var(--green);border-color:var(--green)}button:hover:not(:disabled){filter:brightness(1.1)}button:active:not(:disabled){transform:translateY(1px)}button:focus-visible{outline:3px solid #b8e47d;outline-offset:2px}button:disabled{opacity:.4}.panel[hidden]{display:none}
 .overview{display:grid;grid-template-columns:minmax(280px,.8fr) minmax(360px,1.4fr);gap:18px}.status-panel,.camera-panel,.card{background:var(--surface);border:1px solid var(--line);border-radius:8px}.status-panel{display:grid;place-items:center;align-content:center;min-height:410px;padding:24px;text-align:center}.ring{--progress:0;display:grid;place-items:center;width:min(260px,72vw);aspect-ratio:1;border-radius:50%;background:conic-gradient(var(--green) calc(var(--progress)*1%),#454b47 0);position:relative}.ring.pulse{animation:ring-pulse .9s ease-out}.ring:before{content:"";position:absolute;inset:22px;border-radius:50%;background:#242826;border:1px solid #515751}.ring-inner{z-index:1}.percent{font-size:3.25rem;font-weight:750;line-height:1}.ring-state{color:var(--muted);margin-top:7px}.job{max-width:290px;margin:20px 0 0;font-size:1rem;overflow-wrap:anywhere}.camera-panel{overflow:hidden}.camera-head{display:flex;justify-content:space-between;align-items:center;padding:13px 15px}.camera-panel img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;background:#171a18}.metrics{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.card{padding:14px;color:var(--muted)}.value{font-size:1.35rem;font-weight:720;color:#f2f4f3;margin-top:5px}.value.good{color:var(--green)}
@@ -34,10 +36,10 @@ header{display:flex;justify-content:space-between;align-items:end;gap:16px}.ok{c
 .controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:14px 0 24px}.history-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}table{width:100%;border-collapse:collapse;font-size:.9rem}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line)}th{color:var(--muted)}
 dialog{width:min(820px,90vw);max-height:80vh;border:1px solid var(--line);border-radius:8px;background:#242826;color:inherit;padding:18px}dialog::backdrop{background:#111512d9}.dialog-head{display:flex;justify-content:space-between;align-items:center}.model-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}.model-card{padding:8px;text-align:left}.model-card img,.preview-empty{width:100%;aspect-ratio:4/3;object-fit:contain;background:#171a18;border:0;border-radius:5px}.preview-empty{display:grid;place-items:center;color:var(--muted)}.model-name{display:block;margin-top:7px;overflow-wrap:anywhere}
 @media(max-width:720px){body{padding:15px}.overview{grid-template-columns:1fr}.status-panel{min-height:340px}.ring{width:220px}.metrics,.history-grid{grid-template-columns:repeat(2,1fr)}header{align-items:start;flex-direction:column;gap:5px}table{min-width:670px}}
-</style></head><body><header><div><h1>Mars 5 Ultra</h1><div class="muted">Resin printer</div></div><div id="connection" class="muted">Connecting...</div></header>
+</style></head><body><header><div><h1 id="printer-title">Resin Printer</h1><div class="muted">Resin printer</div></div><div id="connection" class="muted">Connecting...</div></header>
 <nav aria-label="Portal sections"><button class="tab active" data-tab="overview">Overview</button><button class="tab" data-tab="controls">Controls</button></nav>
 <section id="overview" class="panel overview"><div class="status-panel"><div id="progress-ring" class="ring" role="progressbar" aria-label="Print progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="ring-inner"><div id="percent" class="percent">0%</div><div id="state" class="ring-state">Connecting</div></div></div><div id="job" class="job">Idle</div></div>
-<div class="camera-panel"><div class="camera-head"><strong>Camera</strong><span class="muted">Live view</span></div><img id="camera" src="/camera.jpg" alt="Mars 5 Ultra camera view"></div>
+<div class="camera-panel"><div class="camera-head"><strong>Camera</strong><span class="muted">Live view</span></div><img id="camera" src="/camera.jpg" alt="Printer camera view"></div>
 <div class="metrics"><div class="card">Layers<div id="layers" class="value">-</div></div><div class="card">Time remaining<div id="eta" class="value">-</div></div><div class="card">UV LED<div id="temp" class="value">-</div></div><div class="card">Printer<div id="error" class="value good">Ready</div></div></div></section>
 <section id="controls" class="panel" hidden><h2>Print controls</h2><div class="controls"><button id="pause">Pause</button><button id="resume">Resume</button><button id="stop">Stop</button></div>
 <h2>Local models</h2><div class="controls"><button id="browse-models">Browse models</button><strong id="selected-model">Choose a model</strong><button id="start" class="primary" disabled>Start print</button></div><div id="action-result" aria-live="polite" class="muted"></div>
@@ -48,7 +50,7 @@ dialog{width:min(820px,90vw);max-height:80vh;border:1px solid var(--line);border
 const $=id=>document.getElementById(id);let current={status:0},selectedFile='',previousProgress=null;
 function duration(s){const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h}h ${m}m`:`${m}m`}
 async function get(url){const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error(await r.text());return r.json()}
-async function update(){try{const s=await get('/api/status');current=s;$('connection').textContent='Online - updated '+new Date().toLocaleTimeString();$('connection').className='ok';$('job').textContent=s.file||'No active print';$('state').textContent=s.state;$('layers').textContent=s.total?`${s.current} / ${s.total}`:'-';$('eta').textContent=s.total?duration(s.remaining):'-';$('temp').textContent=`${s.uv_temp.toFixed(1)} °C`;$('error').textContent=s.error||'Ready';$('error').className='value '+(s.error?'':'good');const p=Math.max(0,Math.min(100,s.progress)),ring=$('progress-ring');ring.style.setProperty('--progress',p);ring.setAttribute('aria-valuenow',p.toFixed(1));$('percent').textContent=`${p.toFixed(1)}%`;if(previousProgress!==null&&p!==previousProgress){ring.classList.remove('pulse');void ring.offsetWidth;ring.classList.add('pulse')}previousProgress=p;buttons()}catch{$('connection').textContent='Printer unavailable';$('connection').className='bad'}}
+async function update(){try{const s=await get('/api/status');current=s;$('printer-title').textContent=s.model;document.title=s.model;$('connection').textContent='Online - updated '+new Date().toLocaleTimeString();$('connection').className='ok';$('job').textContent=s.file||'No active print';$('state').textContent=s.state;$('layers').textContent=s.total?`${s.current} / ${s.total}`:'-';$('eta').textContent=s.total?duration(s.remaining):'-';$('temp').textContent=`${s.uv_temp.toFixed(1)} °C`;$('error').textContent=s.error||'Ready';$('error').className='value '+(s.error?'':'good');const p=Math.max(0,Math.min(100,s.progress)),ring=$('progress-ring');ring.style.setProperty('--progress',p);ring.setAttribute('aria-valuenow',p.toFixed(1));$('percent').textContent=`${p.toFixed(1)}%`;if(previousProgress!==null&&p!==previousProgress){ring.classList.remove('pulse');void ring.offsetWidth;ring.classList.add('pulse')}previousProgress=p;buttons()}catch{$('connection').textContent='Printer unavailable';$('connection').className='bad'}}
 function buttons(){const active=[1,2,3,4,5,6,7,10].includes(current.status);$('pause').disabled=!active||current.status===6;$('resume').disabled=current.status!==6;$('stop').disabled=!active;$('start').disabled=active||!selectedFile}
 function renderModels(files){const grid=$('model-grid');grid.replaceChildren();for(const f of files){const card=document.createElement('button');card.className='model-card';const preview=f.preview?Object.assign(document.createElement('img'),{src:f.preview,alt:`Preview of ${f.name}`}):Object.assign(document.createElement('div'),{className:'preview-empty',textContent:'No preview'});const name=Object.assign(document.createElement('span'),{className:'model-name',textContent:f.name});card.append(preview,name);card.onclick=()=>{selectedFile=f.path;$('selected-model').textContent=f.name;$('model-dialog').close();buttons()};grid.append(card)}if(!files.length)grid.textContent='No local models'}
 async function loadControls(){try{const [files,h]=await Promise.all([get('/api/files'),get('/api/history')]);renderModels(files);$('history-jobs').textContent=h.length;$('history-completed').textContent=h.filter(x=>x.result==='Completed').length;$('history-time').textContent=duration(h.reduce((n,x)=>n+x.duration,0));$('history-layers').textContent=h.reduce((n,x)=>n+x.printed_layers,0).toLocaleString();$('history').innerHTML=h.map(x=>`<tr><td>${esc(x.file)}</td><td>${esc(x.result)}</td><td>${x.layers}</td><td>${duration(x.duration)}</td><td>${esc(x.started)}</td></tr>`).join('')||'<tr><td colspan="5">No history</td></tr>';buttons()}catch(e){$('action-result').textContent='Unable to load printer storage'}}
@@ -72,9 +74,27 @@ async def connected_command(cmd=None, data=None):
         await ws.close()
 
 
+def printer_name():
+    global MODEL_NAME
+    if MODEL_NAME:
+        return MODEL_NAME
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.settimeout(2)
+            sock.sendto(b"M99999", (HOST, 3000))
+            payload = json.loads(sock.recvfrom(8192)[0])
+        name = payload.get("Data", {}).get("MachineName")
+        if isinstance(name, str) and name.strip():
+            MODEL_NAME = name.strip()  # ponytail: cache forever; restart after changing printers.
+    except (OSError, json.JSONDecodeError):
+        pass
+    return MODEL_NAME or "Resin Printer"
+
+
 async def status():
     data = sdcp.snapshot(await connected_command())
     data["state"] = sdcp.STATUS_NAMES.get(data["status"], f"state {data['status']}")
+    data["model"] = printer_name()
     return data
 
 

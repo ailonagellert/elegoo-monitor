@@ -18,4 +18,15 @@ with TemporaryDirectory() as tmp:
     portal.start_camera()
 
 assert len(calls) == 1, f"expected one shared camera process, got {len(calls)}"
+
+class FakeSocket:
+    def __enter__(self): return self
+    def __exit__(self, *_): pass
+    def settimeout(self, *_): pass
+    def sendto(self, data, address): assert data == b"M99999" and address[1] == 3000
+    def recvfrom(self, *_): return b'{"Data":{"MachineName":"Saturn 4 Ultra"}}', ("printer", 3000)
+
+portal.socket.socket = lambda *_: FakeSocket()
+portal.MODEL_NAME = ""
+assert portal.printer_name() == "Saturn 4 Ultra"
 print("camera process check OK")
