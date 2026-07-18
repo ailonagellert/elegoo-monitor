@@ -58,6 +58,7 @@ def snapshot(frame):
         "progress": round(progress, 1),
         "milestone": min(75, int(progress // 25) * 25),
         "remaining": remaining,
+        "elapsed": int(info.get("CurrentTicks") or 0) // 1000,
         "error": int(info.get("ErrorNumber") or 0),
         "uv_temp": round(float(status.get("TempOfUVLED") or 0), 1),
         "release_film": int(status.get("ReleaseFilm") or 0),

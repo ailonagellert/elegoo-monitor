@@ -12,6 +12,7 @@ class FakeProcess:
 
 calls = []
 portal.subprocess.Popen = lambda *a, **kw: calls.append((a, kw)) or FakeProcess()
+portal.enable_webcam = lambda: None
 with TemporaryDirectory() as tmp:
     portal.CAMERA_FILE = Path(tmp) / "camera.jpg"
     portal.start_camera()
