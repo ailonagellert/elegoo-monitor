@@ -25,6 +25,26 @@ python app.py
 
 Open `http://<dashboard-host>:8098`.
 
+## Docker Compose
+
+```bash
+git clone https://github.com/ailonagellert/mars5-monitor.git
+cd mars5-monitor
+docker compose up -d --build
+```
+
+On Synology DSM, use Container Manager's Compose UI or the full Docker path if `docker` is not in the SSH shell's `PATH`:
+
+```bash
+/var/packages/ContainerManager/target/usr/bin/docker compose up -d --build
+```
+
+The container runs as a non-root user, restarts automatically, and exposes port `8098` to the trusted LAN. Override the printer IP or host port when needed:
+
+```bash
+MARS5_HOST=10.0.0.245 MARS5_PORTAL_PORT=8098 docker compose up -d --build
+```
+
 ## Configuration
 
 | Variable | Default | Purpose |
