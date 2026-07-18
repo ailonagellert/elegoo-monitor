@@ -212,7 +212,7 @@ def start_camera():
         enable_webcam()  # printers drop the RTSP stream on reboot; re-enable before each reader spawn
         # ponytail: one shared reader; add a supervisor only if this portal becomes a service.
         _camera_process = subprocess.Popen(
-            ["ffmpeg", "-hide_banner", "-loglevel", "error", "-rw_timeout", "15000000", "-rtsp_transport", "udp", "-i", f"rtsp://{HOST}:554/video", "-vf", "fps=1/5", "-q:v", "3", "-update", "1", "-atomic_writing", "1", "-y", str(CAMERA_FILE)],
+            ["ffmpeg", "-hide_banner", "-loglevel", "error", "-timeout", "15000000", "-rtsp_transport", "udp", "-i", f"rtsp://{HOST}:554/video", "-vf", "fps=1/5", "-q:v", "3", "-update", "1", "-atomic_writing", "1", "-y", str(CAMERA_FILE)],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 

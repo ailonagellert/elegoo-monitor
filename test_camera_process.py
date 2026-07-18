@@ -19,6 +19,9 @@ with TemporaryDirectory() as tmp:
     portal.start_camera()
 
 assert len(calls) == 1, f"expected one shared camera process, got {len(calls)}"
+command = calls[0][0][0]
+assert "-timeout" in command, "RTSP input must use FFmpeg's supported timeout option"
+assert "-rw_timeout" not in command, "FFmpeg 8 rejects rw_timeout for RTSP input"
 
 class FakeSocket:
     def __enter__(self): return self

@@ -5,6 +5,7 @@ import argparse
 import asyncio
 import json
 import os
+import socket
 import tempfile
 import time
 from pathlib import Path
@@ -20,6 +21,7 @@ ACTIONS = {
     "webcam-on": (386, {"Enable": 1}), "webcam-off": (386, {"Enable": 0}),
     "timelapse-on": (387, {"Enable": 1}), "timelapse-off": (387, {"Enable": 0}),
 }
+MAINBOARD_IDS = {}
 
 
 def load_state():
@@ -104,9 +106,33 @@ def notification(prev, cur):
     return ""
 
 
+def discover_mainboard_id(host):
+    if host in MAINBOARD_IDS:
+        return MAINBOARD_IDS[host]
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.settimeout(2)
+            sock.sendto(b"M99999", (host, 3000))
+            data = json.loads(sock.recvfrom(8192)[0])
+        board = str(data.get("Data", {}).get("MainboardID") or "").strip()
+        if board:
+            MAINBOARD_IDS[host] = board  # ponytail: board ID survives reboots; restart after a mainboard swap.
+        return board
+    except (OSError, json.JSONDecodeError):
+        return ""
+
+
 async def connect(host):
+    board = await asyncio.to_thread(discover_mainboard_id, host)
     ws = await websockets.connect(f"ws://{host}:3030/websocket", open_timeout=5)
     await ws.send("ping")
+    if board:
+        request_id = f"hermes-status-{int(time.time() * 1000)}"
+        await ws.send(json.dumps({
+            "Id": "hermes", "Data": {"Cmd": 0, "Data": {}, "RequestID": request_id,
+            "MainboardID": board, "TimeStamp": int(time.time()), "From": 0},
+            "Topic": f"sdcp/request/{board}"
+        }, separators=(",", ":")))
     deadline = time.monotonic() + 7
     while time.monotonic() < deadline:
         raw = await asyncio.wait_for(ws.recv(), deadline - time.monotonic())
