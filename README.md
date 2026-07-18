@@ -1,4 +1,4 @@
-# Mars 5 Monitor
+# Elegoo Monitor
 
 A lightweight LAN dashboard for Elegoo resin printers speaking SDCP v3 — one Python file, one dependency, no frontend build. The UI is styled after the printer's own touchscreen: animated progress dial, live camera, ticking ETA.
 
@@ -25,16 +25,16 @@ A lightweight LAN dashboard for Elegoo resin printers speaking SDCP v3 — one P
 Prebuilt image (amd64 / arm64):
 
 ```bash
-docker run -d --name mars5-monitor --restart unless-stopped \
+docker run -d --name elegoo-monitor --restart unless-stopped \
   -p 8098:8098 -e MARS5_HOST=<printer-ip> \
-  ghcr.io/ailonagellert/mars5-monitor:latest
+  ghcr.io/ailonagellert/elegoo-monitor:latest
 ```
 
 Or build from source:
 
 ```bash
-git clone https://github.com/ailonagellert/mars5-monitor.git
-cd mars5-monitor
+git clone https://github.com/ailonagellert/elegoo-monitor.git
+cd elegoo-monitor
 MARS5_HOST=<printer-ip> docker compose up -d --build
 ```
 
@@ -65,6 +65,8 @@ Use Container Manager's Compose UI, or the full Docker path if `docker` is not i
 | `MARS5_PORTAL_PORT` | `8098` | Dashboard port |
 | `MARS5_TIMEZONE` | `America/Chicago` | History timestamp timezone |
 | `MARS5_HELPER` | `mars5_sdcp.py` beside `app.py` | SDCP helper path |
+
+The `MARS5_` prefix is historical — the variables apply to any supported printer.
 
 ## Compatibility
 
