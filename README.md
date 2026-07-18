@@ -81,6 +81,7 @@ Start, pause, resume, and stop always require an explicit browser confirmation. 
 ```bash
 python mars5_sdcp.py --self-test
 python test_camera_process.py
+python test_sdcp_reconnect.py
 python -m py_compile app.py mars5_sdcp.py
 ```
 
