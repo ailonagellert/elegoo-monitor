@@ -14,10 +14,11 @@ import time
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path, PurePosixPath
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
 HOST = os.getenv("MARS5_HOST", "10.0.0.245")
+ALERT_URL = os.getenv("ALERT_URL", "")
 PORT = int(os.getenv("MARS5_PORTAL_PORT", "8098"))
 TIMEZONE = ZoneInfo(os.getenv("MARS5_TIMEZONE", "America/Chicago"))
 HELPER = Path(os.getenv("MARS5_HELPER", Path(__file__).with_name("mars5_sdcp.py")))
@@ -269,6 +270,38 @@ class Handler(BaseHTTPRequestHandler):
         print(f"{self.address_string()} {fmt % args}")
 
 
+async def alert_poll():
+    previous = sdcp.load_state()
+    try:
+        ws, frame = await sdcp.connect(HOST)
+        async with ws:
+            current = sdcp.snapshot(frame)
+        message = sdcp.notification(previous, current)
+        sdcp.save_state(current)
+        return message
+    except Exception as exc:
+        sdcp.save_state(dict(previous or {}, online=False, updated=int(time.time())))
+        if not previous or previous.get("online", True):
+            return f"🚨 {printer_name()} is offline — {type(exc).__name__}"
+        return ""
+
+
+def send_alert(message):
+    with urlopen(Request(ALERT_URL, data=message.encode(), headers={"Title": "Printer alert"}), timeout=10) as response:
+        response.read()
+
+
+def alert_loop():
+    while True:
+        try:
+            message = asyncio.run(alert_poll())
+            if message:
+                send_alert(message)
+        except Exception:
+            pass  # ponytail: a dropped alert beats a dead thread; the next poll retries.
+        time.sleep(60)
+
+
 def self_test():
     assert "/api/control" in HTML and "Controls" in HTML
     live = asyncio.run(status()); local = asyncio.run(files()); old = asyncio.run(history()); jpeg = camera()
@@ -285,5 +318,7 @@ if __name__ == "__main__":
     else:
         atexit.register(stop_camera)
         signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+        if ALERT_URL:
+            threading.Thread(target=alert_loop, daemon=True).start()
         print(f"Mars portal: http://0.0.0.0:{PORT}")
         ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

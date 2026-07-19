@@ -65,8 +65,19 @@ Use Container Manager's Compose UI, or the full Docker path if `docker` is not i
 | `MARS5_PORTAL_PORT` | `8098` | Dashboard port |
 | `MARS5_TIMEZONE` | `America/Chicago` | History timestamp timezone |
 | `MARS5_HELPER` | `mars5_sdcp.py` beside `app.py` | SDCP helper path |
+| `ALERT_URL` | unset | Push alerts to this URL (e.g. an [ntfy](https://ntfy.sh) topic) |
 
 The `MARS5_` prefix is historical — the variables apply to any supported printer.
+
+## Phone alerts
+
+Set `ALERT_URL` to an ntfy topic (pick an unguessable name — ntfy.sh topics are open to anyone who knows them):
+
+```bash
+ALERT_URL=https://ntfy.sh/my-printer-x7q2v docker compose up -d --build
+```
+
+The portal then polls the printer once a minute and pushes print started / paused / stopped / complete, 25/50/75% milestones, printer errors, and offline/back-online transitions. Anyone in the household installs the ntfy app, subscribes to the topic, and mutes or unsubscribes whenever they like — no accounts. Any service that accepts a plain HTTP POST body (Gotify, Slack/Discord-compatible relays) works the same way.
 
 ## Compatibility
 
@@ -84,6 +95,7 @@ Start, pause, resume, and stop always require an explicit browser confirmation. 
 python mars5_sdcp.py --self-test
 python test_camera_process.py
 python test_sdcp_reconnect.py
+python test_alerts.py
 python -m py_compile app.py mars5_sdcp.py
 ```
 

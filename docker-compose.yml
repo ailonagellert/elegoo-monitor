@@ -8,6 +8,7 @@ services:
       MARS5_HOST: ${MARS5_HOST:-10.0.0.245}
       MARS5_PORTAL_PORT: 8098
       MARS5_TIMEZONE: ${MARS5_TIMEZONE:-America/Chicago}
+      ALERT_URL: ${ALERT_URL:-}
     ports:
       - "${MARS5_BIND:-0.0.0.0}:${MARS5_PORTAL_PORT:-8098}:8098"
     healthcheck:
