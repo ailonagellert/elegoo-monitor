@@ -34,7 +34,7 @@ HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name=
 :root{color-scheme:dark;--green:#8ccb3f;--green-soft:#b8e47d;--surface:#1d221fd9;--line:#ffffff14;--muted:#9aa49c;--danger:#ef6b68}*{box-sizing:border-box}
 @property --progress{syntax:"<number>";inherits:true;initial-value:0}
 html{min-height:100%;background-color:#141715;background-image:radial-gradient(56rem 34rem at 84% -12%,#8ccb3f17,transparent 62%),radial-gradient(42rem 30rem at -12% 110%,#8ccb3f0c,transparent 58%),linear-gradient(#ffffff05 1px,transparent 1px),linear-gradient(90deg,#ffffff05 1px,transparent 1px);background-size:auto,auto,36px 36px,36px 36px;background-attachment:fixed}
-body{max-width:1060px;margin:auto;padding:24px 22px;font:16px/1.45 system-ui,sans-serif;color:#f2f4f3}h1{font-size:1.6rem;margin:0;letter-spacing:-.02em}.muted{color:var(--muted)}
+body{max-width:1060px;margin:auto;padding:24px 22px;font:16px/1.45 system-ui,sans-serif;color:#f2f4f3}h1{font-size:1.6rem;margin:0;letter-spacing:-.02em}.muted{color:var(--muted)}a{color:var(--green-soft)}
 header{display:flex;justify-content:space-between;align-items:end;gap:16px}.conn{display:inline-flex;align-items:center;gap:8px;font-size:.9rem;color:var(--muted)}.dot{width:8px;height:8px;border-radius:50%;background:#6b736d}.conn.ok{color:var(--green-soft)}.conn.ok .dot{background:var(--green);box-shadow:0 0 10px #8ccb3f80;animation:blink 2s infinite}.conn.bad{color:var(--danger)}.conn.bad .dot{background:var(--danger)}@keyframes blink{50%{opacity:.35}}
 nav{display:inline-flex;gap:4px;margin:22px 0;padding:4px;background:#ffffff08;border:1px solid var(--line);border-radius:99px}.tab,button{font:inherit;font-weight:600;color:inherit;background:transparent;border:1px solid transparent;cursor:pointer}.tab{border-radius:99px;padding:8px 20px;color:var(--muted)}.tab.active{color:#16200d;background:var(--green)}.tab:not(.active):hover{color:#f2f4f3}
 button:not(.tab){background:#ffffff0d;border-color:var(--line);border-radius:10px;padding:10px 16px;transition:background .15s,border-color .15s,box-shadow .15s}button:not(.tab):hover:not(:disabled){background:#ffffff1a;border-color:#ffffff30}button.primary{color:#16200d;background:var(--green);border-color:var(--green)}button.primary:hover:not(:disabled){background:var(--green-soft);box-shadow:0 0 20px #8ccb3f4d}#stop:not(:disabled){color:var(--danger);border-color:#ef6b684d}#stop:hover:not(:disabled){background:#ef6b681f}button:active:not(:disabled){transform:translateY(1px)}button:focus-visible,.tab:focus-visible{outline:3px solid #b8e47d;outline-offset:2px}button:disabled{opacity:.4;cursor:default}.panel[hidden]{display:none}
@@ -59,8 +59,10 @@ dialog{width:min(840px,92vw);max-height:82vh;border:1px solid var(--line);border
 <div class="section-head"><h2>Local models</h2><strong id="selected-model">Choose a model</strong></div><div class="controls models"><button id="browse-models">Browse models</button><button id="start" class="primary" disabled>Start print</button></div><div id="action-result" aria-live="polite" class="muted"></div>
 <dialog id="model-dialog"><div class="dialog-head"><h2>Local models</h2><div class="dialog-tools"><button id="sort-files" aria-label="Toggle sort order">Date ↓</button><button id="grid-cols" class="dialog-close" aria-label="Toggle columns">▤</button><button id="close-models" class="dialog-close" aria-label="Close models">✕</button></div></div><div id="model-grid" class="model-grid"></div></dialog>
 <h2>History</h2><div class="history-grid"><div class="card"><div class="label">Jobs</div><div id="history-jobs" class="value">-</div></div><div class="card"><div class="label">Completed</div><div id="history-completed" class="value">-</div></div><div class="card"><div class="label">Total print time</div><div id="history-time" class="value">-</div></div><div class="card"><div class="label">Layers printed</div><div id="history-layers" class="value">-</div></div></div>
-<div style="overflow:auto"><table><thead><tr><th>Model</th><th>Result</th><th>Layers</th><th>Print time</th><th>Started</th></tr></thead><tbody id="history"><tr><td colspan="5">Loading...</td></tr></tbody></table></div></section>
+<div style="overflow:auto"><table><thead><tr><th>Model</th><th>Result</th><th>Layers</th><th>Print time</th><th>Started</th></tr></thead><tbody id="history"><tr><td colspan="5">Loading...</td></tr></tbody></table></div>
+<div id="alerts-section" hidden><div class="section-head"><h2>Phone alerts</h2></div><div class="muted">Install the <a href="https://ntfy.sh/app" target="_blank" rel="noopener">ntfy app</a> and subscribe to topic <strong id="alert-topic"></strong> to get print alerts on your phone — or <a id="alert-link" target="_blank" rel="noopener">open the topic in your browser</a>. Mute or unsubscribe anytime in the app.</div></div></section>
 <script>
+const ALERT_URL=__ALERT_URL__;
 const $=id=>document.getElementById(id);let current={status:0},selectedFile='',previousProgress=null,etaBase=0,etaAt=0,elapsedBase=0,modelFiles=[],sortDesc=localStorage.mars5sort!=='0',singleCol=localStorage.mars5cols==='1';
 const ACTIVE=[1,2,3,4,5,6,7,10],RESULT_BADGE={Completed:'ok',Error:'err',Stopped:'warn'};
 function duration(s){const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h}h ${m}m`:`${m}m`}
@@ -79,9 +81,12 @@ document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelect
 $('pause').onclick=()=>control('pause');$('resume').onclick=()=>control('resume');$('stop').onclick=()=>control('stop');$('start').onclick=()=>control('start',selectedFile);$('browse-models').onclick=()=>$('model-dialog').showModal();$('close-models').onclick=()=>$('model-dialog').close();
 $('sort-files').onclick=()=>{sortDesc=!sortDesc;localStorage.mars5sort=sortDesc?'1':'0';renderSorted()};$('grid-cols').onclick=()=>{singleCol=!singleCol;localStorage.mars5cols=singleCol?'1':'0';applyGrid()};applyGrid();
 $('camera').onclick=()=>$('camera').requestFullscreen&&$('camera').requestFullscreen();$('preview-img').onerror=()=>{$('preview-box').hidden=true};
+if(ALERT_URL){$('alerts-section').hidden=false;$('alert-topic').textContent=ALERT_URL.split('/').filter(Boolean).pop();$('alert-link').href=ALERT_URL}
 if(location.hash==='#controls')document.querySelector('[data-tab="controls"]').click();
 update();setInterval(update,3000);setInterval(tick,1000);setInterval(()=>{const i=new Image();i.onload=()=>{$('camera').src=i.src};i.src='/camera.jpg?t='+Date.now()},5000)
 </script></body></html>'''
+
+HTML = HTML.replace("__ALERT_URL__", json.dumps(ALERT_URL))
 
 CAMERA_FILE = Path("/tmp/mars5-camera.jpg")
 _camera_process = None
